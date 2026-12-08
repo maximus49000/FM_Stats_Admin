@@ -1,0 +1,7 @@
+{"taches": [{"nom": "direct", "etat": "en_cours", "derniere_execution": "2026-12-08T12:00:00Z", "derniere_erreur": null, "avancement": null},
+            {"nom": "rattrapage", "etat": "erreur", "derniere_execution": "2026-12-08T11:00:00Z", "derniere_erreur": "quota", "avancement": "3/10"}],
+ "ressources": {"memoire_mo": 512, "memoire_limite_mo": 8192, "cpu_pourcent": 12.5, "disque_libre_mo": 20000, "demarrage_s": 31},
+ "quotas": {"consommes": 1200, "restants": 5800},
+ "version": {"commit": "inconnu", "demarree_le": "2026-12-08T08:00:00Z"},
+ "retours_arriere": [], "retours_arriere_disponibles": false,
+ "incidents": [{"type": "page_lente", "instant": "2026-12-08T09:30:00Z", "detail": "/match/1 en 4 s"}]}

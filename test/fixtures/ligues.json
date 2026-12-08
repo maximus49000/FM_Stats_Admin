@@ -1,0 +1,5 @@
+{"ligues": [
+ {"ligue": 62, "nom": "Ligue 2", "actif": true, "saisons_connues": [2024, 2025, 2026], "saisons_chargees": [2025, 2026], "derniere_synchro": null},
+ {"ligue": 40, "nom": "Championship", "actif": true, "saisons_connues": [2022, 2023], "saisons_chargees": [2023], "derniere_synchro": "2026-12-01T10:00:00Z"},
+ {"ligue": 99, "nom": "", "actif": false, "saisons_connues": [], "saisons_chargees": []}
+]}
