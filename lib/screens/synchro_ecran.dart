@@ -31,6 +31,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
   int _jeton = 0; // ignore les estimations périmées
   late final Sondage _sondage = Sondage(widget.periodeSondage, _lire);
   final TextEditingController _plafond = TextEditingController();
+  final ScrollController _defil = ScrollController();
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _sondage.arreter();
     _plafond.dispose();
+    _defil.dispose();
     super.dispose();
   }
 
@@ -121,13 +123,23 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
       if (mounted) {
         setState(() => _confirme = false);
         _suivre(s);
+        _montrerAvancement('Chargement lancé : suivi de l’avancement en haut de l’écran.');
       }
     } on ErreurAdmin catch (e) {
       if (e.genre == GenreErreur.conflit) await _reprendre();
-      if (mounted) setState(() => _erreur = '$e');
+      if (mounted) {
+        setState(() => _erreur = '$e');
+        _montrerAvancement('Lancement refusé : $e');
+      }
     } finally {
       if (mounted) setState(() => _lancement = false);
     }
+  }
+
+  /// Le bouton est en bas de page, l'avancement en haut : on remonte et on confirme par un message.
+  void _montrerAvancement(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (_defil.hasClients) _defil.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
   }
 
   Future<void> _annuler() async {
@@ -180,7 +192,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
     final peutLancer = e != null && !e.depasse && _confirme && !_lancement && !active;
     return Scaffold(
       appBar: AppBar(title: Text(l.nom)),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+      body: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
         if (_synchro != null) ...[_avancement(_synchro!), const SizedBox(height: 8)],
         const Titre('1. Quelles saisons charger ?', aide: 'Charger des saisons récupère les matchs, les joueurs et les blessures auprès d’API-Football.'),
         Carte(
@@ -248,7 +260,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
               title: const Text('Je confirme : ce chargement utilisera des appels API-Football.'),
             ),
             const SizedBox(height: 8),
-            FilledButton(onPressed: peutLancer ? _lancer : null, child: Text(_lancement ? 'Lancement…' : 'Lancer le chargement')),
+            FilledButton(onPressed: peutLancer ? _lancer : null, child: Text(_lancement ? 'Lancement…' : (active ? 'Chargement en cours' : 'Lancer le chargement'))),
           ]),
         ),
       ]),

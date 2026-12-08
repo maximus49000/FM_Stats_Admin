@@ -171,6 +171,8 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       expect(journal.where((j) => j.startsWith('lancement')).length, 1);
+      expect(find.textContaining('Chargement lancé'), findsOneWidget); // retour visible après le lancement
+      expect(find.widgetWithText(FilledButton, 'Chargement en cours'), findsOneWidget);
       expect(journal.first, 'lancement ${jsonEncode({'saisons': 'toutes', 'confirmer': true})}');
       await t.pump(const Duration(milliseconds: 250));
       expect(find.textContaining('3 étapes terminées sur 8'), findsOneWidget);
@@ -220,8 +222,8 @@ void main() {
       await t.pump();
       await t.tap(find.widgetWithText(FilledButton, 'Lancer le chargement'));
       await t.pumpAndSettle(const Duration(milliseconds: 100));
-      expect(find.textContaining('déjà en cours'), findsOneWidget);
-      expect(find.text('Chargement en cours'), findsOneWidget);
+      expect(find.textContaining('déjà en cours'), findsWidgets);
+      expect(find.text('Chargement en cours'), findsWidgets);
       await t.pumpWidget(const SizedBox());
     });
 
