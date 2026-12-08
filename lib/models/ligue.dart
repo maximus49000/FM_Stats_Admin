@@ -7,6 +7,9 @@ List<int> _entiers(Object? v) => v is List ? v.map(_entier).toList() : <int>[];
 class Ligue {
   final int ligue;
   final String nom;
+  final bool nomConnu;
+  final String? pays;
+  final String? nomOrigine;
   final bool actif;
   final List<int> saisonsConnues;
   final List<int> saisonsChargees;
@@ -15,6 +18,9 @@ class Ligue {
   const Ligue({
     required this.ligue,
     required this.nom,
+    this.nomConnu = true,
+    this.pays,
+    this.nomOrigine,
     required this.actif,
     this.saisonsConnues = const [],
     this.saisonsChargees = const [],
@@ -24,6 +30,9 @@ class Ligue {
   factory Ligue.fromJson(Map<String, dynamic> j) => Ligue(
         ligue: _entier(j['ligue']),
         nom: (j['nom'] as String?)?.trim().isNotEmpty == true ? j['nom'] as String : 'Ligue ${j['ligue']}',
+        nomConnu: (j['nom'] as String?)?.trim().isNotEmpty == true,
+        pays: j['pays'] as String?,
+        nomOrigine: j['nom_origine'] as String?,
         actif: j['actif'] == true,
         saisonsConnues: _entiers(j['saisons_connues']),
         saisonsChargees: _entiers(j['saisons_chargees']),

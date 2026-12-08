@@ -171,4 +171,11 @@ class AdminClient {
 
   Future<void> changerEtatSaison(int ligue, int saison, {required bool valider}) async =>
       _json(await _envoyer('POST', '/api/admin/categories/ligues/$ligue/$saison/${valider ? 'valider' : 'douter'}'));
+
+  // ---- noms des ligues ----
+  /// UN appel API-Football pour les noms et pays des ligues sans nom ; rend le bilan (ajoutées, introuvables…).
+  Future<Map<String, dynamic>> chargerNomsLigues() async => _json(await _envoyer('POST', '/api/admin/ligues/noms/charger', corps: {'confirmer': true}));
+
+  /// Nom saisi à la main ; vide = on le retire.
+  Future<bool> nommerLigue(int ligue, String nom) async => (await _json(await _envoyer('POST', '/api/admin/ligues/$ligue/nom', corps: {'nom': nom})))['change'] == true;
 }

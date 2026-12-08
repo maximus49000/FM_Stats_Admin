@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/erreur_admin.dart';
 import '../models/ligue.dart';
 import '../services/admin_client.dart';
+import '../services/traductions.dart';
 import '../widgets/charge.dart';
 import '../widgets/ui.dart';
 import 'catalogue_ecran.dart';
@@ -33,6 +34,7 @@ class _ListeEtat extends State<_Liste> {
   final Set<int> _occupees = {};
   _Filtre _filtre = _Filtre.suivies;
   String _recherche = '';
+  bool _noms = false;
 
   Future<void> _basculer(Ligue l, bool actif) async {
     if (!actif) {
@@ -62,6 +64,44 @@ class _ListeEtat extends State<_Liste> {
     }
   }
 
+  Future<void> _renommer(Ligue l) async {
+    final nom = await showDialog<String>(context: context, builder: (c) => _DialogueNom(ligue: l));
+    if (nom == null) return;
+    try {
+      await widget.client.nommerLigue(l.ligue, nom);
+      final nouvelles = await widget.client.ligues();
+      if (mounted) setState(() => _ligues = nouvelles);
+    } on ErreurAdmin catch (e) {
+      if (mounted) messageBas(context, '$e');
+    }
+  }
+
+  Future<void> _chargerNoms() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Charger les noms des ligues ?'),
+        content: const Text('Le service demande à API-Football la liste de ses compétitions pour nommer les ligues qui n’ont pas de nom.\n\nÇa utilise 1 appel API-Football. Les noms que vous avez saisis ne sont jamais remplacés.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(110, 44)), onPressed: () => Navigator.pop(c, true), child: const Text('Charger (1 appel)'))],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _noms = true);
+    try {
+      final b = await widget.client.chargerNomsLigues();
+      final nouvelles = await widget.client.ligues();
+      if (mounted) {
+        setState(() => _ligues = nouvelles);
+        final non = (b['introuvables'] as List?)?.length ?? 0;
+        messageBas(context, '${b['ajoutees'] ?? 0} ligues nommées${non > 0 ? ', $non introuvables chez API-Football (à saisir à la main)' : ''}.');
+      }
+    } on ErreurAdmin catch (e) {
+      if (mounted) messageBas(context, '$e');
+    } finally {
+      if (mounted) setState(() => _noms = false);
+    }
+  }
+
   Widget _carte(Ligue l) {
     final connues = l.saisonsConnues.length;
     final part = connues == 0 ? 0.0 : l.saisonsChargees.length / connues;
@@ -70,7 +110,19 @@ class _ListeEtat extends State<_Liste> {
       child: Carte(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(l.nom, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            Expanded(
+              child: InkWell(
+                onTap: () => _renommer(l),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(l.nom, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: l.nomConnu ? null : Colors.white54))),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.edit, size: 15, color: Colors.white38),
+                  ]),
+                  if (l.pays != null || !l.nomConnu) Text(l.nomConnu ? l.pays! : 'Nom inconnu · touchez pour le saisir', style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                ]),
+              ),
+            ),
             Text(l.actif ? 'Suivie' : 'Non suivie', style: TextStyle(color: l.actif ? vert : Colors.white54, fontWeight: FontWeight.w700)),
             const SizedBox(width: 8),
             Switch(value: l.actif, onChanged: _occupees.contains(l.ligue) ? null : (v) => _basculer(l, v)),
@@ -110,7 +162,7 @@ class _ListeEtat extends State<_Liste> {
     final affichees = _ligues.where((l) {
       if (_filtre == _Filtre.suivies && !l.actif) return false;
       if (_filtre == _Filtre.nonSuivies && l.actif) return false;
-      return q.isEmpty || l.nom.toLowerCase().contains(q) || '${l.ligue}'.contains(q);
+      return q.isEmpty || l.nom.toLowerCase().contains(q) || (l.pays ?? '').toLowerCase().contains(q) || '${l.ligue}'.contains(q);
     }).toList()
       ..sort((a, b) => a.nom.compareTo(b.nom));
     return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
@@ -124,6 +176,12 @@ class _ListeEtat extends State<_Liste> {
         label: const Text('Catégories et couleurs'),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CatalogueEcran(client: widget.client))),
       ),
+      if (_ligues.any((l) => !l.nomConnu)) ...[
+        const SizedBox(height: 8),
+        Bandeau(niveau: Niveau.attention, titre: '${_ligues.where((l) => !l.nomConnu).length} ligues sans nom', detail: 'Chargez leurs noms depuis API-Football (1 appel), ou saisissez-les en touchant le nom.'),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(icon: const Icon(Icons.cloud_download_outlined), label: Text(_noms ? 'Chargement…' : 'Charger les noms des ligues'), onPressed: _noms ? null : _chargerNoms),
+      ],
       const SizedBox(height: 4),
       const Titre('Mes ligues', aide: 'Une ligue suivie est mise à jour automatiquement par le service.'),
       TextField(decoration: const InputDecoration(hintText: 'Rechercher une ligue', prefixIcon: Icon(Icons.search)), onChanged: (v) => setState(() => _recherche = v)),
@@ -140,4 +198,33 @@ class _ListeEtat extends State<_Liste> {
       for (final l in affichees) _carte(l),
     ]);
   }
+}
+
+/// La saisie d'un nom de ligue : le champ appartient à la boîte, libéré avec elle (pas pendant sa fermeture).
+class _DialogueNom extends StatefulWidget {
+  final Ligue ligue;
+  const _DialogueNom({required this.ligue});
+
+  @override
+  State<_DialogueNom> createState() => _DialogueNomEtat();
+}
+
+class _DialogueNomEtat extends State<_DialogueNom> {
+  late final TextEditingController _saisie = TextEditingController(text: widget.ligue.nomConnu ? widget.ligue.nom : '');
+
+  @override
+  void dispose() {
+    _saisie.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Nom de la ligue ${widget.ligue.ligue}'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(controller: _saisie, autofocus: true, maxLength: 80, decoration: const InputDecoration(hintText: 'Ex. Pro League des Émirats')),
+          const Text('Ce nom prime sur celui d’API-Football. Laissez vide pour le retirer.', style: TextStyle(color: Colors.white60, fontSize: 13)),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')), FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(110, 44)), onPressed: () => Navigator.pop(context, _saisie.text), child: const Text('Enregistrer'))],
+      );
 }

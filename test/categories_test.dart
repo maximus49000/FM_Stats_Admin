@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fm_stats_admin/models/categories.dart';
 import 'package:fm_stats_admin/models/ligue.dart';
 import 'package:fm_stats_admin/screens/catalogue_ecran.dart';
+import 'package:fm_stats_admin/screens/ligues_ecran.dart';
 import 'package:fm_stats_admin/screens/positions_ecran.dart';
 import 'package:fm_stats_admin/screens/saison_positions_ecran.dart';
 import 'package:fm_stats_admin/widgets/ui.dart';
@@ -183,6 +184,83 @@ void main() {
       await t.tap(find.text('Enregistrer sans valider'));
       await t.pumpAndSettle();
       expect(find.textContaining('refus du service'), findsOneWidget);
+    });
+  });
+
+  group('noms des ligues', () {
+    String listeJson(bool nommees) => jsonEncode({'ligues': [
+          {'ligue': 61, 'nom': 'Ligue 1', 'nom_origine': 'maitre', 'actif': true, 'saisons_connues': [2025], 'saisons_chargees': [2025]},
+          {'ligue': 301, 'nom': nommees ? 'UAE Pro League' : null, 'nom_origine': nommees ? 'api' : null, 'pays': nommees ? 'United-Arab-Emirates' : null, 'actif': true, 'saisons_connues': [2025], 'saisons_chargees': [2025]},
+        ]});
+
+    testWidgets('Ligues sans nom : bandeau, chargement confirmé (1 appel), noms affichés', (t) async {
+      grand(t);
+      var nommees = false;
+      final corps = <Map<String, dynamic>>[];
+      final faux = Faux({
+        'GET /api/admin/ligues': (_) => json200(listeJson(nommees)),
+        'POST /api/admin/ligues/noms/charger': (r) {
+          corps.add(jsonDecode(r.body) as Map<String, dynamic>);
+          nommees = true;
+          return json200('{"appels": 1, "trouvees": 900, "ajoutees": 1, "mises_a_jour": 0, "introuvables": ["999"]}');
+        },
+      });
+      await t.pumpWidget(app(Scaffold(body: LiguesEcran(client: faux.client()))));
+      await t.pumpAndSettle();
+      expect(find.text('1 ligues sans nom'), findsOneWidget);
+      expect(find.text('Ligue 301'), findsOneWidget);
+      expect(find.textContaining('Nom inconnu'), findsOneWidget);
+      await t.tap(find.text('Charger les noms des ligues'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('1 appel API-Football'), findsOneWidget);       // la confirmation annonce le coût
+      expect(corps, isEmpty);
+      await t.tap(find.text('Charger (1 appel)'));
+      await t.pumpAndSettle();
+      expect(corps, [{'confirmer': true}]);
+      expect(find.text('UAE Pro League'), findsOneWidget);
+      expect(find.text('United-Arab-Emirates'), findsOneWidget);
+      expect(find.textContaining('sans nom'), findsNothing);
+      expect(find.textContaining('introuvables chez API-Football'), findsOneWidget);
+    });
+
+    testWidgets('Ligues : annuler la confirmation n envoie rien ; saisie d un nom à la main', (t) async {
+      grand(t);
+      var nom = '';
+      final faux = Faux({
+        'GET /api/admin/ligues': (_) => json200(listeJson(nom.isNotEmpty)),
+        'POST /api/admin/ligues/301/nom': (r) {
+          nom = (jsonDecode(r.body) as Map)['nom'] as String;
+          return json200('{"ligue": "301", "change": true}');
+        },
+      });
+      await t.pumpWidget(app(Scaffold(body: LiguesEcran(client: faux.client()))));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Charger les noms des ligues'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Annuler'));
+      await t.pumpAndSettle();
+      expect(faux.vues.where((r) => r.method == 'POST'), isEmpty);
+      await t.tap(find.text('Ligue 301'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, 'Pro League des Émirats');
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      expect(nom, 'Pro League des Émirats');
+    });
+
+    testWidgets('Ligues : refus du service (quota) affiché', (t) async {
+      grand(t);
+      final faux = Faux({
+        'GET /api/admin/ligues': (_) => json200(listeJson(false)),
+        'POST /api/admin/ligues/noms/charger': (_) => erreur(503, 'quota API-Football : mode économe'),
+      });
+      await t.pumpWidget(app(Scaffold(body: LiguesEcran(client: faux.client()))));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Charger les noms des ligues'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Charger (1 appel)'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('mode économe'), findsOneWidget);
     });
   });
 }
