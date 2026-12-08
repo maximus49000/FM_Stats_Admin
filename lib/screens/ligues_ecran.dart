@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/erreur_admin.dart';
+import '../models/auto.dart';
 import '../models/ligue.dart';
 import '../services/admin_client.dart';
 import '../services/traductions.dart';
 import '../widgets/charge.dart';
 import '../widgets/ui.dart';
+import 'auto_ecran.dart';
 import 'catalogue_ecran.dart';
 import 'positions_ecran.dart';
 import 'synchro_ecran.dart';
@@ -175,6 +177,12 @@ class _ListeEtat extends State<_Liste> {
         icon: const Icon(Icons.palette_outlined),
         label: const Text('Catégories et couleurs'),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CatalogueEcran(client: widget.client))),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.auto_awesome),
+        label: const Text('Auto : positions de toute la base'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AutoEcran(client: widget.client, demande: const DemandeAuto.globale(), titre: 'toute la base'))),
       ),
       if (_ligues.any((l) => !l.nomConnu)) ...[
         const SizedBox(height: 8),

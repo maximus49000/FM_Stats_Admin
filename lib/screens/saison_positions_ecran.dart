@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../models/auto.dart';
 import '../models/categories.dart';
 import '../models/erreur_admin.dart';
 import '../models/ligue.dart';
 import '../services/admin_client.dart';
 import '../widgets/charge.dart';
 import '../widgets/ui.dart';
+import 'auto_ecran.dart';
 import 'positions_ecran.dart' show libelleSaison, niveauEtat;
 
 class _Ligne {
@@ -36,7 +38,13 @@ class SaisonPositionsEcran extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('${ligue.nom} · ${libelleSaison(saison)}')),
+        appBar: AppBar(title: Text('${ligue.nom} · ${libelleSaison(saison)}'), actions: [
+          IconButton(
+            tooltip: 'Auto : l’IA propose les positions',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AutoEcran(client: client, demande: DemandeAuto.saison(ligue.ligue, saison), titre: '${ligue.nom} ${libelleSaison(saison)}'))),
+          ),
+        ]),
         body: Charge<(List<ItemCatalogue>, PositionsSaison)>(chargeur: _charger, contenu: (c, d) => _Edition(client: client, ligue: ligue, saison: saison, items: d.$1, positions: d.$2)),
       );
 }

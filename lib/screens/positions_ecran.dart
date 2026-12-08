@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../models/auto.dart';
 import '../models/categories.dart';
 import '../models/ligue.dart';
 import '../services/admin_client.dart';
 import '../services/traductions.dart';
 import '../widgets/charge.dart';
 import '../widgets/ui.dart';
+import 'auto_ecran.dart';
 import 'saison_positions_ecran.dart';
 
 String libelleSaison(int s) => '$s-${s + 1}';
@@ -38,7 +40,16 @@ class _PositionsEtat extends State<PositionsEcran> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('Positions · ${widget.ligue.nom}')),
+        appBar: AppBar(title: Text('Positions · ${widget.ligue.nom}'), actions: [
+          IconButton(
+            tooltip: 'Auto : l’IA traite les saisons de cette ligue',
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AutoEcran(client: widget.client, demande: DemandeAuto.ligue(widget.ligue.ligue), titre: widget.ligue.nom)));
+              if (mounted) setState(() => _version++);
+            },
+          ),
+        ]),
         body: Charge<List<ResumeSaison>>(
           key: ValueKey(_version),
           chargeur: () => widget.client.saisonsCategories(widget.ligue.ligue),

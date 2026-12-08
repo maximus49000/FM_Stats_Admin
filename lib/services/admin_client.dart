@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/auto.dart';
 import '../models/categories.dart';
 import '../models/erreur_admin.dart';
 import '../models/estimation.dart';
@@ -178,4 +179,19 @@ class AdminClient {
 
   /// Nom saisi à la main ; vide = on le retire.
   Future<bool> nommerLigue(int ligue, String nom) async => (await _json(await _envoyer('POST', '/api/admin/ligues/$ligue/nom', corps: {'nom': nom})))['change'] == true;
+
+  // ---- Auto : l'IA définit les positions des saisons ----
+  Future<EstimationAuto> estimerAuto(DemandeAuto d) async => EstimationAuto.fromJson(await _json(await _envoyer('POST', '/api/admin/categories/auto/estimation', corps: d.versJson())));
+
+  Future<TacheAuto> lancerAuto(DemandeAuto d) async =>
+      TacheAuto.fromJson(await _json(await _envoyer('POST', '/api/admin/categories/auto', corps: {...d.versJson(), 'confirmer': true})));
+
+  Future<List<TacheAuto>> tachesAuto() async {
+    final j = await _json(await _envoyer('GET', '/api/admin/categories/auto'));
+    return ((j['taches'] as List?) ?? const []).whereType<Map>().map((e) => TacheAuto.fromJson(e.cast<String, dynamic>())).toList();
+  }
+
+  Future<TacheAuto> tacheAuto(int id) async => TacheAuto.fromJson(await _json(await _envoyer('GET', '/api/admin/categories/auto/$id')));
+
+  Future<TacheAuto> annulerAuto(int id) async => TacheAuto.fromJson(await _json(await _envoyer('POST', '/api/admin/categories/auto/$id/annuler')));
 }
