@@ -8,6 +8,7 @@ abstract class Verrou {
 
 class VerrouAppareil implements Verrou {
   final LocalAuthentication _a = LocalAuthentication();
+  String? derniereErreur;
 
   @override
   Future<bool> disponible() async {
@@ -21,8 +22,14 @@ class VerrouAppareil implements Verrou {
   @override
   Future<bool> authentifier() async {
     try {
-      return await _a.authenticate(localizedReason: "Accès à l'administration FM_Stats");
-    } catch (_) {
+      // stickyAuth : la fenêtre d'empreinte met l'appli en pause ; sans cela l'authentification
+      // était annulée dès la lecture du doigt (boucle sur le lecteur).
+      return await _a.authenticate(
+        localizedReason: "Accès à l'administration FM_Stats",
+        options: const AuthenticationOptions(stickyAuth: true),
+      );
+    } catch (e) {
+      derniereErreur = e.toString();
       return false;
     }
   }

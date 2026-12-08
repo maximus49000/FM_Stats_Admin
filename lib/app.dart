@@ -88,14 +88,23 @@ class _PorteEtat extends State<PorteAdmin> with WidgetsBindingObserver {
     await _verrouiller();
   }
 
+  bool _enCours = false;
+
   Future<void> _verrouiller() async {
-    final ok = await widget.porte.ouvrir(actif: await widget.session.verrouActif() && widget.session.connectee);
-    if (mounted) setState(() => _ouvert = ok);
+    if (_enCours) return;
+    _enCours = true;
+    try {
+      final ok = await widget.porte.ouvrir(actif: await widget.session.verrouActif() && widget.session.connectee);
+      if (mounted) setState(() => _ouvert = ok);
+    } finally {
+      _enCours = false;
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState etat) {
     if (etat == AppLifecycleState.paused) widget.porte.miseEnArrierePlan();
+    if (_enCours) return; // la fenêtre d'empreinte provoque pause/reprise : ne pas relancer
     if (etat == AppLifecycleState.resumed && widget.porte.doitSeVerrouiller()) {
       setState(() => _ouvert = null);
       _verrouiller();
