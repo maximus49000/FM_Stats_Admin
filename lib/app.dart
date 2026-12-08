@@ -103,11 +103,15 @@ class _PorteEtat extends State<PorteAdmin> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState etat) {
-    if (etat == AppLifecycleState.paused) widget.porte.miseEnArrierePlan();
-    if (_enCours) return; // la fenêtre d'empreinte provoque pause/reprise : ne pas relancer
-    if (etat == AppLifecycleState.resumed && widget.porte.doitSeVerrouiller()) {
-      setState(() => _ouvert = null);
-      _verrouiller();
+    if (etat == AppLifecycleState.paused && !_enCours) widget.porte.miseEnArrierePlan();
+    if (_enCours || widget.porte.enCours) return; // la fenêtre d'empreinte provoque pause/reprise : ne pas relancer
+    if (etat == AppLifecycleState.resumed) {
+      if (widget.porte.doitSeVerrouiller()) {
+        setState(() => _ouvert = null);
+        _verrouiller();
+      } else {
+        widget.porte.retourSansVerrou();
+      }
     }
   }
 

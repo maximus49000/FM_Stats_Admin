@@ -126,8 +126,11 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
         _montrerAvancement('Chargement lancé : suivi de l’avancement en haut de l’écran.');
       }
     } on ErreurAdmin catch (e) {
-      if (e.genre == GenreErreur.conflit) await _reprendre();
-      if (mounted) {
+      if (e.genre == GenreErreur.conflit) {
+        // Une synchro tourne déjà sur cette ligue : ce n'est pas une erreur, on affiche son avancement.
+        await _reprendre();
+        if (mounted) _montrerAvancement('Un chargement est déjà en cours pour cette ligue : voici son avancement.');
+      } else if (mounted) {
         setState(() => _erreur = '$e');
         _montrerAvancement('Lancement refusé : $e');
       }

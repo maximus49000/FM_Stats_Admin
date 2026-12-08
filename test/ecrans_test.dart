@@ -223,6 +223,7 @@ void main() {
       await t.tap(find.widgetWithText(FilledButton, 'Lancer le chargement'));
       await t.pumpAndSettle(const Duration(milliseconds: 100));
       expect(find.textContaining('déjà en cours'), findsWidgets);
+      expect(find.text('Impossible de continuer'), findsNothing); // le 409 n'est pas présenté comme une erreur
       expect(find.text('Chargement en cours'), findsWidgets);
       await t.pumpWidget(const SizedBox());
     });
@@ -326,6 +327,55 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Application verrouillée'), findsNothing);
   });
+
+  testWidgets('porte : cycle de vie — inactive/courte pause ignorés ; longue pause = une seule demande', (t) async {
+    grand(t);
+    final session = Session(StockageMemoire()..valeurs.addAll({cleAdresse: 'https://a.b', cleJeton: 'x'}));
+    var h = DateTime(2026, 12, 8, 12);
+    final v = _Compte();
+    final porte = PorteVerrou(v, maintenant: () => h, grace: Duration.zero);
+    await t.pumpWidget(MaterialApp(home: PorteAdmin(session: session, porte: porte)));
+    await t.pumpAndSettle();
+    expect(v.demandes, 1);
+    final b = t.binding;
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(v.demandes, 1);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    h = h.add(const Duration(seconds: 10));
+    b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(v.demandes, 1); // 10 s : pas de reverrouillage
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    h = h.add(const Duration(seconds: 45));
+    b.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(v.demandes, 2); // vrai retour après 45 s : une demande
+    b.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    b.handleAppLifecycleStateChanged(AppLifecycleState.resumed); // reprise causée par la boîte système
+    await t.pumpAndSettle();
+    expect(v.demandes, 2); // aucune boucle
+  });
+}
+
+class _Compte implements Verrou {
+  int demandes = 0;
+  @override
+  Future<bool> disponible() async => true;
+  @override
+  Future<bool> authentifier() async {
+    demandes++;
+    return true;
+  }
 }
 
 class _Verrou implements Verrou {
