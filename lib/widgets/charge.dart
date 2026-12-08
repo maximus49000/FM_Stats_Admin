@@ -58,4 +58,9 @@ class BlocErreur extends StatelessWidget {
   }
 }
 
-void messageBas(BuildContext context, String texte) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte), behavior: SnackBarBehavior.floating));
+/// Un message en bas d'écran : il REMPLACE le précédent (sinon les messages s'empilent et une erreur arrive après les anciens).
+void messageBas(BuildContext context, String texte) {
+  final m = ScaffoldMessenger.of(context);
+  m.clearSnackBars();
+  m.showSnackBar(SnackBar(content: Text(texte), behavior: SnackBarBehavior.floating));
+}

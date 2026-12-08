@@ -5,6 +5,8 @@ import '../models/ligue.dart';
 import '../services/admin_client.dart';
 import '../widgets/charge.dart';
 import '../widgets/ui.dart';
+import 'catalogue_ecran.dart';
+import 'positions_ecran.dart';
 import 'synchro_ecran.dart';
 
 class LiguesEcran extends StatelessWidget {
@@ -80,15 +82,22 @@ class _ListeEtat extends State<_Liste> {
           ] else
             const Text('Aucune saison enregistrée pour l’instant.', style: TextStyle(color: Colors.white70)),
           if (l.derniereSynchro != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Dernière synchronisation : ${l.derniereSynchro}', style: const TextStyle(color: Colors.white60, fontSize: 13))),
-          if (l.actif && connues > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.sync),
-                label: const Text('Charger des saisons'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SynchroEcran(client: widget.client, ligue: l))),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              if (l.actif && connues > 0)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.sync),
+                  label: const Text('Charger des saisons'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SynchroEcran(client: widget.client, ligue: l))),
+                ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.format_list_numbered),
+                label: const Text('Positions'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PositionsEcran(client: widget.client, ligue: l))),
               ),
-            ),
+            ]),
+          ),
         ]),
       ),
     );
@@ -109,6 +118,12 @@ class _ListeEtat extends State<_Liste> {
         Expanded(child: Chiffre('$suivies', suivies > 1 ? 'ligues suivies' : 'ligue suivie', couleur: vert)),
         Expanded(child: Chiffre('${_ligues.length - suivies}', 'non suivies')),
       ])),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.palette_outlined),
+        label: const Text('Catégories et couleurs'),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CatalogueEcran(client: widget.client))),
+      ),
       const SizedBox(height: 4),
       const Titre('Mes ligues', aide: 'Une ligue suivie est mise à jour automatiquement par le service.'),
       TextField(decoration: const InputDecoration(hintText: 'Rechercher une ligue', prefixIcon: Icon(Icons.search)), onChanged: (v) => setState(() => _recherche = v)),

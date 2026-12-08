@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/categories.dart';
 import '../models/erreur_admin.dart';
 import '../models/estimation.dart';
 import '../models/etat_serveur.dart';
@@ -143,4 +144,31 @@ class AdminClient {
 
   Future<List<EntreeListeNoire>> debloquer(String type, String valeur) async =>
       _entrees(await _json(await _envoyer('POST', '/api/admin/liste-noire/debloquer', corps: {'type': type, 'valeur': valeur})));
+
+  // ---- catégories de fin de saison (catalogue global et positions par saison) ----
+  Future<List<ItemCatalogue>> catalogue() async {
+    final j = await _json(await _envoyer('GET', '/api/admin/categories'));
+    return ((j['items'] as List?) ?? const []).whereType<Map>().map((e) => ItemCatalogue.fromJson(e.cast<String, dynamic>())).toList();
+  }
+
+  Future<void> changerCouleur(String item, String couleur) async =>
+      _json(await _envoyer('POST', '/api/admin/categories/${Uri.encodeComponent(item)}/couleur', corps: {'couleur': couleur}));
+
+  /// Reprend le code et les modèles du Maître ; rend le bilan (importées, maître, ignorées).
+  Future<Map<String, dynamic>> amorcerCategories() async => _json(await _envoyer('POST', '/api/admin/categories/amorcer'));
+
+  Future<List<ResumeSaison>> saisonsCategories(int ligue) async {
+    final j = await _json(await _envoyer('GET', '/api/admin/categories/ligues/$ligue'));
+    return ((j['saisons'] as List?) ?? const []).whereType<Map>().map((e) => ResumeSaison.fromJson(e.cast<String, dynamic>())).toList();
+  }
+
+  Future<PositionsSaison> positionsSaison(int ligue, int saison) async =>
+      PositionsSaison.fromJson(await _json(await _envoyer('GET', '/api/admin/categories/ligues/$ligue/$saison')));
+
+  Future<PositionsSaison> enregistrerPositions(int ligue, int saison, List<CategorieSaison> cats, {required String etat, int? clubs}) async =>
+      PositionsSaison.fromJson(await _json(await _envoyer('POST', '/api/admin/categories/ligues/$ligue/$saison',
+          corps: {'categories': [for (final c in cats) c.versJson()], 'etat': etat, 'clubs': ?clubs})));
+
+  Future<void> changerEtatSaison(int ligue, int saison, {required bool valider}) async =>
+      _json(await _envoyer('POST', '/api/admin/categories/ligues/$ligue/$saison/${valider ? 'valider' : 'douter'}'));
 }

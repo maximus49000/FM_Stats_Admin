@@ -7,6 +7,7 @@ import '../models/synchro.dart';
 import '../services/admin_client.dart';
 import '../services/sondage.dart';
 import '../services/traductions.dart';
+import '../widgets/charge.dart';
 import '../widgets/ui.dart';
 
 /// Charger des saisons d'une ligue : choix, coût estimé, confirmation, avancement, annulation.
@@ -141,7 +142,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
 
   /// Le bouton est en bas de page, l'avancement en haut : on remonte et on confirme par un message.
   void _montrerAvancement(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    messageBas(context, message);
     if (_defil.hasClients) _defil.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
   }
 
