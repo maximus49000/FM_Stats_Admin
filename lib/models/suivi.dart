@@ -13,6 +13,16 @@ class EntreeListeNoire {
       );
 }
 
-/// Vues de `/api/admin/suivi/{vue}` proposées à l'écran Suivi.
-const vuesSuivi = ['direct', 'pages', 'performance', 'erreurs', 'visiteurs', 'origine', 'clients', 'sante', 'suspects', 'flux'];
-const periodesSuivi = ['1h', '24h', '7j', '30j', 'tout'];
+/// Vues de `/api/admin/suivi/{vue}` : (nom côté service, libellé affiché).
+const vuesSuivi = [
+  ('direct', 'En ce moment'),
+  ('visiteurs', 'Visiteurs'),
+  ('pages', 'Pages vues'),
+  ('performance', 'Lenteurs'),
+  ('erreurs', 'Erreurs'),
+  ('origine', 'Pays'),
+  ('clients', 'Appareils'),
+  ('suspects', 'Suspects'),
+  ('flux', 'Flux en direct'),
+];
+const periodesSuivi = [('1h', '1 h'), ('24h', '24 h'), ('7j', '7 jours'), ('30j', '30 jours'), ('tout', 'Tout')];

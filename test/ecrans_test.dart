@@ -77,16 +77,19 @@ void main() {
     final faux = Faux({'GET /api/admin/serveur': (_) => json200(fixture('serveur'))});
     await t.pumpWidget(_app(ServeurEcran(client: faux.client())));
     await t.pumpAndSettle();
-    expect(find.textContaining('direct — en_cours'), findsOneWidget);
-    expect(find.textContaining('08/12 13:00'), findsWidgets);
-    expect(find.textContaining('erreur : quota'), findsOneWidget);
-    expect(find.textContaining('non disponible'), findsOneWidget);
-    expect(find.text('page_lente — 08/12 10:30'), findsOneWidget);
+    expect(find.text('Matchs en direct'), findsOneWidget);
+    expect(find.text('En panne'), findsOneWidget);
+    expect(find.text('Une tâche est en panne'), findsOneWidget);
+    expect(find.textContaining('Dernier passage : 08/12 13:00'), findsOneWidget);
+    expect(find.text('Le quota d’appels API-Football est atteint.'), findsWidgets);
+    expect(find.textContaining('pas disponible'), findsOneWidget);
+    expect(find.text('Page lente'), findsOneWidget);
+    expect(find.text('08/12 10:30'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     final nulles = Faux({'GET /api/admin/serveur': (_) => json200(fixture('serveur_sources_nulles'))});
     await t.pumpWidget(_app(ServeurEcran(client: nulles.client())));
     await t.pumpAndSettle();
-    expect(find.text('indisponible'), findsNWidgets(4));
+    expect(find.text('Information indisponible.'), findsNWidgets(4));
   });
 
   testWidgets('Ligues : actives / non actives, désactiver demande confirmation, 503 index -> Réessayer', (t) async {
@@ -103,15 +106,16 @@ void main() {
     });
     await t.pumpWidget(_app(LiguesEcran(client: faux.client())));
     await t.pumpAndSettle();
-    expect(find.text('Actives (1)'), findsOneWidget);
+    expect(find.text('ligue suivie'), findsOneWidget);
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
-    expect(find.textContaining('jamais supprimées'), findsOneWidget);
+    expect(find.textContaining('Rien n’est supprimé'), findsOneWidget);
     expect(appels, isEmpty); // pas d'appel avant confirmation
-    await t.tap(find.text('Désactiver'));
+    await t.tap(find.text('Arrêter le suivi'));
     await t.pumpAndSettle();
     expect(appels, ['/api/admin/ligues/62/desactiver']);
-    expect(find.text('Non actives (1)'), findsOneWidget);
+    expect(find.text('non suivies'), findsOneWidget);
+    expect(find.text('Aucune ligue ne correspond.'), findsOneWidget);
 
     await t.pumpWidget(const SizedBox());
     final enPreparation = Faux({'GET /api/admin/ligues': (_) => erreur(503, 'index en préparation, réessayer')});
@@ -158,7 +162,7 @@ void main() {
       await t.pumpWidget(MaterialApp(home: SynchroEcran(client: faux.client(), ligue: _ligue40, periodeSondage: const Duration(milliseconds: 100))));
       await t.pumpAndSettle();
       expect(find.textContaining('de 43 à 70 appels'), findsOneWidget);
-      final lancer = find.widgetWithText(FilledButton, 'Lancer la synchronisation');
+      final lancer = find.widgetWithText(FilledButton, 'Lancer le chargement');
       expect(t.widget<FilledButton>(lancer).onPressed, isNull);
       await t.tap(find.byType(CheckboxListTile));
       await t.pump();
@@ -169,13 +173,13 @@ void main() {
       expect(journal.where((j) => j.startsWith('lancement')).length, 1);
       expect(journal.first, 'lancement ${jsonEncode({'saisons': 'toutes', 'confirmer': true})}');
       await t.pump(const Duration(milliseconds: 250));
-      expect(find.textContaining('3 / 8'), findsOneWidget);
+      expect(find.textContaining('3 étapes terminées sur 8'), findsOneWidget);
       // annulation
-      await t.tap(find.text('Annuler la synchronisation'));
+      await t.tap(find.text('Annuler le chargement'));
       await t.pump(const Duration(milliseconds: 50));
       await t.pump(const Duration(milliseconds: 300));
       expect(journal, contains('annulation'));
-      expect(find.textContaining('annulee'), findsOneWidget);
+      expect(find.text('Annulée'), findsOneWidget);
       // le sondage s'arrête à la fin de la tâche : plus aucune lecture ensuite
       final avant = faux.vues.length;
       await t.pump(const Duration(milliseconds: 500));
@@ -189,9 +193,9 @@ void main() {
       final faux = serveur(depasse: true, journal: journal);
       await t.pumpWidget(MaterialApp(home: SynchroEcran(client: faux.client(), ligue: _ligue40)));
       await t.pumpAndSettle();
-      expect(find.textContaining('Au-delà du plafond'), findsOneWidget);
-      expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Lancer la synchronisation')).onPressed, isNull);
-      await t.enterText(find.widgetWithText(TextField, 'Nouveau plafond (1 à 100000)'), '5000');
+      expect(find.textContaining('Au-dessus de la limite'), findsOneWidget);
+      expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Lancer le chargement')).onPressed, isNull);
+      await t.enterText(find.widgetWithText(TextField, 'Nouvelle limite (1 à 100 000)'), '5000');
       await t.tap(find.text('Régler'));
       await t.pumpAndSettle();
       expect(journal, ['plafond ${jsonEncode({'appels': 5000})}']);
@@ -214,10 +218,10 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Lancer la synchronisation'));
+      await t.tap(find.widgetWithText(FilledButton, 'Lancer le chargement'));
       await t.pumpAndSettle(const Duration(milliseconds: 100));
       expect(find.textContaining('déjà en cours'), findsOneWidget);
-      expect(find.textContaining('Synchronisation n° 7'), findsOneWidget);
+      expect(find.text('Chargement en cours'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
 
@@ -228,7 +232,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byType(CheckboxListTile));
       await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Lancer la synchronisation'));
+      await t.tap(find.widgetWithText(FilledButton, 'Lancer le chargement'));
       await t.pump(const Duration(milliseconds: 300));
       await t.pumpWidget(const SizedBox());
       final avant = faux.vues.length;
@@ -239,7 +243,8 @@ void main() {
 
   group('Suivi', () {
     Faux faux() => Faux({
-          'GET /api/admin/suivi/direct': (_) => json200('{"visiteurs": 12, "requetes": 340}'),
+          'GET /api/admin/suivi/direct': (_) => json200('{"visiteurs": 12, "requetes_par_s": 5.0, "erreurs": 0, "p95_ms": 120, "par_minute": [1,2,3,4,5]}'),
+          'GET /api/admin/suivi/pages': (_) => json200('{"pages": [{"chemin": "/match/1", "requetes": 9}]}'),
           'GET /api/admin/suivi/suspects': (_) => json200(fixture('suspects')),
           'GET /api/admin/suivi/flux': (_) => json200('{"flux": []}'),
           'POST /api/admin/liste-noire/bloquer': (_) => json200(fixture('liste_noire')),
@@ -252,12 +257,15 @@ void main() {
       final f = faux();
       await t.pumpWidget(_app(SuiviEcran(client: f.client(), periodeFlux: const Duration(milliseconds: 100))));
       await t.pumpAndSettle();
-      expect(find.text('340'), findsOneWidget);
+      expect(find.text('300'), findsOneWidget);
+      await t.tap(find.text('Pages vues'));
+      await t.pumpAndSettle();
+      expect(find.text('/match/1'), findsOneWidget);
       expect(f.vues.last.url.queryParameters['periode'], '24h');
-      await t.tap(find.text('suspects'));
+      await t.tap(find.text('Suspects'));
       await t.pumpAndSettle();
       expect(find.textContaining('balayage de pages'), findsOneWidget);
-      await t.tap(find.text('Bloquer'));
+      await t.tap(find.text('Bloquer ce visiteur'));
       await t.pumpAndSettle();
       expect(f.vues.where((r) => r.method == 'POST'), isEmpty); // pas d'appel avant confirmation
       await t.tap(find.widgetWithText(FilledButton, 'Bloquer'));
@@ -265,7 +273,7 @@ void main() {
       final post = f.vues.firstWhere((r) => r.method == 'POST');
       expect(jsonDecode(post.body)['type'], 'visiteur');
       expect(jsonDecode(post.body)['valeur'], '9e5ccb05');
-      expect(find.text('Aucun suspect sur la période.'), findsOneWidget);
+      expect(find.text('Aucun suspect sur la période : tout est normal.'), findsOneWidget);
     });
 
     testWidgets('flux relu périodiquement, arrêté à la fermeture', (t) async {
@@ -273,7 +281,7 @@ void main() {
       final f = faux();
       await t.pumpWidget(_app(SuiviEcran(client: f.client(), periodeFlux: const Duration(milliseconds: 100))));
       await t.pumpAndSettle();
-      await t.tap(find.text('flux'));
+      await t.tap(find.text('Flux en direct'));
       await t.pump(const Duration(milliseconds: 450));
       final n = f.vues.where((r) => r.url.path.endsWith('/flux')).length;
       expect(n, greaterThanOrEqualTo(3));
@@ -288,9 +296,9 @@ void main() {
       final f = faux();
       await t.pumpWidget(_app(SuiviEcran(client: f.client())));
       await t.pumpAndSettle();
-      await t.tap(find.text('Liste noire'));
+      await t.tap(find.text('Liste noire (clients bloqués)'));
       await t.pumpAndSettle();
-      expect(find.text('agent : GPTBot'), findsOneWidget);
+      expect(find.text('Robot (agent) : GPTBot'), findsOneWidget);
       await t.tap(find.byTooltip('Débloquer'));
       await t.pumpAndSettle();
       expect(f.vues.any((r) => r.url.path.endsWith('/debloquer')), true);

@@ -5,13 +5,10 @@ import 'screens/reglages_ecran.dart';
 import 'screens/serveur_ecran.dart';
 import 'screens/suivi_ecran.dart';
 import 'services/connexion.dart';
+import 'widgets/ui.dart';
 import 'services/verrou.dart';
 
-ThemeData themeSombre() => ThemeData(
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00C88C), brightness: Brightness.dark),
-      useMaterial3: true,
-    );
+ThemeData themeSombre() => themeAdmin();
 
 /// Coque à quatre onglets. Sans jeton enregistré, l'application s'ouvre sur Réglages.
 class CoqueAdmin extends StatefulWidget {
@@ -43,7 +40,7 @@ class _CoqueEtat extends State<CoqueAdmin> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('FM_Stats — administration')),
+        appBar: AppBar(title: Text(const ['Suivi du service', 'Ligues', 'Serveur', 'Réglages'][_onglet])),
         body: _corps(),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _onglet,

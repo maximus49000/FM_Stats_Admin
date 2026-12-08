@@ -29,13 +29,18 @@ void main() {
   test('401 -> nonAutorise ; 503 désactivée ; 503 index en préparation ; 409 conflit ; 400 message du serveur', () async {
     Future<ErreurAdmin> avec(http.Response r) => attendre(Faux({'GET /api/admin/ligues': (_) => r}).client().ligues());
     expect((await avec(http.Response('jeton administrateur requis', 401))).genre, GenreErreur.nonAutorise);
-    expect((await avec(http.Response('administration désactivée', 503))).genre, GenreErreur.desactive);
+    expect((await avec(http.Response.bytes(utf8.encode('administration désactivée'), 503))).genre, GenreErreur.desactive);
     expect((await avec(erreur(503, 'index en préparation, réessayer'))).genre, GenreErreur.indexEnPreparation);
     final c = await avec(erreur(409, 'plafond dépassé'));
     expect([c.genre, c.message], [GenreErreur.conflit, 'plafond dépassé']);
     final b = await avec(erreur(400, 'saison inconnue'));
     expect([b.genre, b.message], [GenreErreur.requeteInvalide, 'saison inconnue']);
     expect((await avec(http.Response('boom', 500))).genre, GenreErreur.serveur);
+    final occupe = await avec(erreur(503, 'base de données occupée, réessayer'));
+    expect([occupe.genre, occupe.message], [GenreErreur.serveur, 'base de données occupée, réessayer']);
+    final passerelle = await avec(http.Response('Bad Gateway', 502));
+    expect(passerelle.genre, GenreErreur.serveur);
+    expect(passerelle.message, contains('occupé'));
   });
 
   test('le jeton n apparaît dans aucun message, même si le serveur le renvoie', () async {

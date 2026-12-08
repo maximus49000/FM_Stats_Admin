@@ -26,6 +26,8 @@ String formaterInstant(Object? v) {
     d = DateTime.fromMillisecondsSinceEpoch((v * 1000).round(), isUtc: true);
   } else {
     final t = '$v';
+    final epoch = double.tryParse(t);
+    if (epoch != null && epoch > 1e8) return formaterInstant(epoch);
     d = DateTime.tryParse(t);
     if (d != null && !t.endsWith('Z') && !RegExp(r'[+-]\d\d:?\d\d$').hasMatch(t)) d = DateTime.utc(d.year, d.month, d.day, d.hour, d.minute, d.second);
     if (d == null) return t;

@@ -47,15 +47,15 @@ class BlocErreur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final texte = erreur is ErreurAdmin ? '$erreur' : 'Erreur inattendue.';
-    return ListView(padding: const EdgeInsets.all(24), children: [
-      const SizedBox(height: 40),
-      const Icon(Icons.error_outline, size: 40),
-      const SizedBox(height: 12),
-      Text(texte, textAlign: TextAlign.center),
-      if (surReessayer != null) Padding(padding: const EdgeInsets.only(top: 16), child: Center(child: FilledButton(onPressed: surReessayer, child: const Text('Réessayer')))),
+    final texte = erreur is ErreurAdmin ? '$erreur' : 'Quelque chose s’est mal passé.';
+    return ListView(padding: const EdgeInsets.all(28), children: [
+      const SizedBox(height: 48),
+      const Icon(Icons.cloud_off, size: 52, color: Color(0xFFF0524F)),
+      const SizedBox(height: 16),
+      Text(texte, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.4)),
+      if (surReessayer != null) Padding(padding: const EdgeInsets.only(top: 20), child: FilledButton(onPressed: surReessayer, child: const Text('Réessayer'))),
     ]);
   }
 }
 
-void messageBas(BuildContext context, String texte) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
+void messageBas(BuildContext context, String texte) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte), behavior: SnackBarBehavior.floating));

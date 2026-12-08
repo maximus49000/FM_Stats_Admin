@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/erreur_admin.dart';
 import '../services/connexion.dart';
+import '../services/traductions.dart';
 import '../widgets/charge.dart';
+import '../widgets/ui.dart';
 
 class ReglagesEcran extends StatefulWidget {
   final Session session;
@@ -49,40 +51,56 @@ class _ReglagesEtat extends State<ReglagesEcran> {
   @override
   Widget build(BuildContext context) {
     final connectee = widget.session.connectee;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(connectee ? 'Connecté à ${widget.session.adresse}' : 'Pas encore connecté : saisissez l’adresse du service et le jeton administrateur.'),
-      const SizedBox(height: 16),
-      TextField(controller: _adresse, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Adresse du service (https://…)', border: OutlineInputBorder())),
-      const SizedBox(height: 12),
-      TextField(
-          controller: _jeton,
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: InputDecoration(labelText: connectee ? 'Nouveau jeton administrateur (laisser vide pour garder)' : 'Jeton administrateur', border: const OutlineInputBorder())),
-      if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_erreur!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-      const SizedBox(height: 12),
-      FilledButton(onPressed: _occupe ? null : _tester, child: Text(_occupe ? 'Vérification…' : 'Tester et enregistrer')),
-      const Divider(height: 32),
-      SwitchListTile(
-        title: const Text('Verrou de l’appareil à l’ouverture'),
-        subtitle: const Text('Empreinte, visage ou code de l’appareil.'),
-        value: _verrou,
-        onChanged: (v) async {
-          setState(() => _verrou = v);
-          await widget.session.regler(cleVerrou, v);
-        },
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+      Bandeau(
+        niveau: connectee ? Niveau.ok : Niveau.attention,
+        titre: connectee ? 'Connecté au service' : 'Connexion à faire',
+        detail: connectee ? '${widget.session.adresse}' : 'Saisissez l’adresse du service et votre jeton administrateur. Ils restent sur ce téléphone.',
       ),
-      if (connectee)
-        OutlinedButton(
-          onPressed: () async {
-            await widget.session.oublier();
-            if (mounted) setState(() {});
-          },
-          child: const Text('Oublier le jeton sur ce téléphone'),
-        ),
+      const Titre('Connexion'),
+      Carte(
+        child: Column(children: [
+          TextField(controller: _adresse, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Adresse du service (https://…)')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: _jeton,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: connectee ? 'Nouveau jeton (laisser vide pour garder)' : 'Jeton administrateur')),
+          if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_erreur!, style: const TextStyle(color: rouge))),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _occupe ? null : _tester, child: Text(_occupe ? 'Vérification…' : 'Tester et enregistrer')),
+        ]),
+      ),
+      const Titre('Sécurité'),
+      Carte(
+        child: Column(children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Verrouiller l’application'),
+            subtitle: const Text('Empreinte, visage ou code du téléphone à chaque ouverture.'),
+            value: _verrou,
+            onChanged: (v) async {
+              setState(() => _verrou = v);
+              await widget.session.regler(cleVerrou, v);
+            },
+          ),
+          if (connectee) ...[
+            const Divider(),
+            const SizedBox(height: 4),
+            OutlinedButton(
+              onPressed: () async {
+                await widget.session.oublier();
+                if (mounted) setState(() {});
+              },
+              child: const Text('Oublier le jeton sur ce téléphone'),
+            ),
+          ],
+        ]),
+      ),
       const SizedBox(height: 16),
-      const Text('Le jeton reste dans le stockage sécurisé du téléphone ; il n’est jamais dans l’application ni dans le dépôt.'),
+      const Text('Le jeton est gardé dans le coffre sécurisé du téléphone. Il n’est jamais dans l’application ni sur Internet.', style: TextStyle(color: Colors.white60, height: 1.4)),
     ]);
   }
 }

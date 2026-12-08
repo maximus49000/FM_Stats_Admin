@@ -73,7 +73,11 @@ class AdminClient {
         throw const ErreurAdmin(GenreErreur.nonAutorise, 'Jeton administrateur refusé par le service.');
       case 503:
         if (m.toLowerCase().contains('index')) throw ErreurAdmin(GenreErreur.indexEnPreparation, 'Le service prépare ses index après un redémarrage : réessayez dans quelques minutes.');
-        throw ErreurAdmin(GenreErreur.desactive, m.isEmpty ? "Administration désactivée côté service (ADMIN_JETON absent)." : m);
+        if (m.toLowerCase().contains('désactiv')) throw ErreurAdmin(GenreErreur.desactive, m);
+        throw ErreurAdmin(GenreErreur.serveur, m.isEmpty ? 'Service momentanément indisponible, réessayez.' : m);
+      case 502:
+      case 504:
+        throw ErreurAdmin(GenreErreur.serveur, 'Le service n’a pas répondu (${r.statusCode}) : il est occupé ou en redémarrage. Réessayez dans un instant.');
       case 409:
         throw ErreurAdmin(GenreErreur.conflit, m);
       case 400:

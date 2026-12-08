@@ -1,3 +1,5 @@
+import '../services/heure_paris.dart';
+
 int _entier(Object? v) => v is int ? v : int.tryParse('$v') ?? 0;
 
 List<int> _entiers(Object? v) => v is List ? v.map(_entier).toList() : <int>[];
@@ -31,11 +33,12 @@ class Ligue {
   /// La dernière synchro peut être un texte, un objet ou absente : on garde un texte lisible ou rien.
   static String? _texteDerniere(Object? v) {
     if (v == null) return null;
-    if (v is String) return v.isEmpty ? null : v;
+    if (v is String) return v.isEmpty ? null : formaterInstant(v);
+    if (v is num) return formaterInstant(v);
     if (v is Map) {
       final instant = v['instant'] ?? v['fin'] ?? v['debut'];
       final etat = v['etat'] ?? v['resultat'];
-      final morceaux = [if (instant != null) '$instant', if (etat != null) '$etat'];
+      final morceaux = [if (instant != null) formaterInstant(instant), if (etat != null) '$etat'];
       return morceaux.isEmpty ? null : morceaux.join(' · ');
     }
     return '$v';

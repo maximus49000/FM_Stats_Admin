@@ -6,8 +6,10 @@ import '../models/ligue.dart';
 import '../models/synchro.dart';
 import '../services/admin_client.dart';
 import '../services/sondage.dart';
+import '../services/traductions.dart';
+import '../widgets/ui.dart';
 
-/// Synchroniser une ligue : choix des saisons, estimation, plafond, confirmation, avancement, annulation.
+/// Charger des saisons d'une ligue : choix, coût estimé, confirmation, avancement, annulation.
 class SynchroEcran extends StatefulWidget {
   final AdminClient client;
   final Ligue ligue;
@@ -142,7 +144,7 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
   Future<void> _regler() async {
     final n = int.tryParse(_plafond.text.trim());
     if (n == null || n < 1 || n > 100000) {
-      setState(() => _erreur = 'Plafond : un nombre de 1 à 100000.');
+      setState(() => _erreur = 'Le plafond doit être un nombre entre 1 et 100 000.');
       return;
     }
     try {
@@ -154,20 +156,19 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
   }
 
   Widget _avancement(Synchro s) {
-    final fini = !s.estActive;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Synchronisation n° ${s.id} — ${s.etat}', style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: s.total > 0 ? s.fait / s.total : null),
-          Text('${s.fait} / ${s.total} travaux · ${s.appels} appel(s) consommé(s)'),
-          if (s.attente != null) Text('En attente : ${s.attente}'),
-          if (s.erreur != null) Text('Cause : ${s.erreur}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          if (!fini) Align(alignment: Alignment.centerRight, child: OutlinedButton(onPressed: _annuler, child: const Text('Annuler la synchronisation'))),
-        ]),
-      ),
+    final niveau = s.etat == 'terminee' ? Niveau.ok : (s.etat == 'erreur' ? Niveau.probleme : (s.estActive ? Niveau.ok : Niveau.neutre));
+    return Carte(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Expanded(child: Text('Chargement en cours', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))), Pastille(etatSynchro(s.etat).split(' (').first, niveau)]),
+        const SizedBox(height: 12),
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: s.total > 0 ? s.fait / s.total : null, minHeight: 12, color: vert, backgroundColor: Colors.white12)),
+        const SizedBox(height: 8),
+        Text('${s.fait} étapes terminées sur ${s.total} · ${s.appels} appels utilisés'),
+        if (s.attente != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('En pause : ${s.attente}', style: const TextStyle(color: orange))),
+        if (s.erreur != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(erreurLisible(s.erreur!), style: const TextStyle(color: rouge))),
+        if (etatSynchro(s.etat).contains('(')) Padding(padding: const EdgeInsets.only(top: 6), child: Text(etatSynchro(s.etat))),
+        if (s.estActive) Padding(padding: const EdgeInsets.only(top: 12), child: OutlinedButton(onPressed: _annuler, child: const Text('Annuler le chargement'))),
+      ]),
     );
   }
 
@@ -178,42 +179,78 @@ class _SynchroEtat extends State<SynchroEcran> with WidgetsBindingObserver {
     final active = _synchro?.estActive == true;
     final peutLancer = e != null && !e.depasse && _confirme && !_lancement && !active;
     return Scaffold(
-      appBar: AppBar(title: Text('Synchroniser ${l.nom}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_synchro != null) _avancement(_synchro!),
-        const SizedBox(height: 8),
-        SwitchListTile(title: const Text('Toutes les saisons'), value: _toutes, onChanged: active ? null : (v) {
-          setState(() => _toutes = v);
-          _estimer();
-        }),
-        if (!_toutes)
-          Wrap(spacing: 8, children: [
-            for (final s in (l.saisonsConnues.toList()..sort((a, b) => b.compareTo(a))))
-              FilterChip(label: Text('$s'), selected: _choisies.contains(s), onSelected: active ? null : (v) {
-                setState(() => v ? _choisies.add(s) : _choisies.remove(s));
-                _estimer();
-              }),
+      appBar: AppBar(title: Text(l.nom)),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+        if (_synchro != null) ...[_avancement(_synchro!), const SizedBox(height: 8)],
+        const Titre('1. Quelles saisons charger ?', aide: 'Charger des saisons récupère les matchs, les joueurs et les blessures auprès d’API-Football.'),
+        Carte(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Toutes les saisons', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${l.saisonsConnues.length} saisons connues pour cette ligue'),
+              value: _toutes,
+              onChanged: active
+                  ? null
+                  : (v) {
+                      setState(() => _toutes = v);
+                      _estimer();
+                    },
+            ),
+            if (!_toutes)
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                for (final s in (l.saisonsConnues.toList()..sort((a, b) => b.compareTo(a))))
+                  FilterChip(
+                    label: Text('$s'),
+                    selected: _choisies.contains(s),
+                    onSelected: active
+                        ? null
+                        : (v) {
+                            setState(() => v ? _choisies.add(s) : _choisies.remove(s));
+                            _estimer();
+                          },
+                  ),
+              ]),
           ]),
-        const SizedBox(height: 12),
-        if (e != null) ...[
-          Text('Estimation : de ${e.appelsMin} à ${e.appelsMax} appels API-Football (plafond ${e.plafond}).', style: Theme.of(context).textTheme.titleMedium),
-          const Text('Fourchette indicative ; le plafond est appliqué par le service.'),
-          if (e.depasse) ...[
-            const SizedBox(height: 8),
-            Text('Au-delà du plafond : lancement refusé.', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            Row(children: [
-              Expanded(child: TextField(controller: _plafond, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Nouveau plafond (1 à 100000)'))),
-              TextButton(onPressed: _regler, child: const Text('Régler')),
-            ]),
-          ],
-        ],
-        if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_erreur!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-        CheckboxListTile(
-          value: _confirme,
-          onChanged: e == null || e.depasse || active ? null : (v) => setState(() => _confirme = v == true),
-          title: const Text('Je confirme ce lancement et sa consommation d’appels'),
         ),
-        FilledButton(onPressed: peutLancer ? _lancer : null, child: Text(_lancement ? 'Lancement…' : 'Lancer la synchronisation')),
+        const Titre('2. Ce que ça va coûter'),
+        Carte(
+          child: e == null
+              ? Text(_toutes || _choisies.isNotEmpty ? 'Calcul en cours…' : 'Choisissez au moins une saison.')
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('de ${e.appelsMin} à ${e.appelsMax} appels', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('Limite que vous avez fixée : ${e.plafond} appels.', style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 10),
+                  if (!e.depasse) const Row(children: [Icon(Icons.check_circle, color: vert, size: 20), SizedBox(width: 8), Expanded(child: Text('Dans la limite autorisée.'))]),
+                  if (e.depasse) ...[
+                    const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.block, color: rouge, size: 20), SizedBox(width: 8), Expanded(child: Text('Au-dessus de la limite : le service refusera ce chargement. Choisissez moins de saisons ou relevez la limite.', style: TextStyle(color: rouge)))]),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: TextField(controller: _plafond, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Nouvelle limite (1 à 100 000)'))),
+                      const SizedBox(width: 8),
+                      FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(90, 52)), onPressed: _regler, child: const Text('Régler')),
+                    ]),
+                  ],
+                  const SizedBox(height: 6),
+                  const Text('Estimation indicative : le nombre réel peut varier.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ]),
+        ),
+        if (_erreur != null) Padding(padding: const EdgeInsets.only(top: 12), child: Bandeau(niveau: Niveau.probleme, titre: 'Impossible de continuer', detail: _erreur)),
+        const Titre('3. Lancer'),
+        Carte(
+          child: Column(children: [
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _confirme,
+              onChanged: e == null || e.depasse || active ? null : (v) => setState(() => _confirme = v == true),
+              title: const Text('Je confirme : ce chargement utilisera des appels API-Football.'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: peutLancer ? _lancer : null, child: Text(_lancement ? 'Lancement…' : 'Lancer le chargement')),
+          ]),
+        ),
       ]),
     );
   }

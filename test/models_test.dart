@@ -13,14 +13,14 @@ void main() {
     final l = (jsonDecode(fixture('ligues'))['ligues'] as List).map((e) => Ligue.fromJson(e)).toList();
     expect(l.length, 3);
     expect(l[0].saisonsChargees, [2025, 2026]);
-    expect(l[1].derniereSynchro, '2026-12-01T10:00:00Z');
+    expect(l[1].derniereSynchro, '01/12 11:00');
     expect(l[2].nom, 'Ligue 99');
     expect(l[2].actif, false);
     expect(Ligue.fromJson({'ligue': 1, 'nom': 'x', 'actif': true}).saisonsConnues, isEmpty);
   });
 
   test('derniere_synchro en objet donne un texte, pas un plantage', () {
-    expect(Ligue.fromJson({'ligue': 1, 'nom': 'x', 'actif': true, 'derniere_synchro': {'instant': 'i', 'etat': 'terminee'}}).derniereSynchro, 'i · terminee');
+    expect(Ligue.fromJson({'ligue': 1, 'nom': 'x', 'actif': true, 'derniere_synchro': {'instant': 1796731200.8130405, 'etat': 'terminee'}}).derniereSynchro, '08/12 13:00 · terminee');
   });
 
   test('estimation et synchro', () {
